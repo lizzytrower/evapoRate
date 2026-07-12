@@ -31,6 +31,7 @@
 #' @param Cl_i initial concentration of chloride (Cl) in mmol/kg, default is 0
 #' @param SO4_i initial concentration of sulfate (SO4) in mmol/kg, default is 0
 #' @param Si_i initial concentration of dissolved silica (Si) in mmol/kg, default is 0
+#' @param HA_i initial concentration of humic acids in mmol/kg, default is 0
 #' @param Alk_i initial alkalinity in mmol/kg, default is 0
 #' @param DIC_i initial concentration of dissolved inorganic carbon (DIC) in mmol/kg, default is 0
 #' @param gas_exchange_mode one of 4 possible text strings selecting the option for CO<sub>2</sub> gas exchange mode; the default option is "none" - no CO<sub>2</sub> exchange; the other options are "stagnant_film", "solid_wall", and "wind"
@@ -92,6 +93,7 @@ evapoRate <- function(
     Cl_i = 0, #initial [Cl] (mmol/kg)
     SO4_i = 0, #initial [SO4] (mmol/kg)
     Si_i = 0, #initial [dSi] (mmol/kg)
+    HA_i = 0, #initial [Humic Acid] (mmol/kg)
     Alk_i = 0, #initial alkalinity (mmol/kg)
     DIC_i = 0, #initial [DIC] (mmol/kg)
     gas_exchange_mode = "none",
@@ -172,6 +174,23 @@ evapoRate <- function(
   phreeqc::phrSetOutputStringsOn(TRUE)
 
   input1 <- c(
+    ' SOLUTION_MASTER_SPECIES',
+    ' Humate   Humate-2	0.1	2000.		2000.',
+
+    ' SOLUTION_SPECIES',
+    ' Humate-2 = Humate-2',
+    ' log_k		0.0',
+    ' delta_h 0 kcal',
+
+    ' H+ + Humate-2 = HHumate-',
+    ' log_k		4.27',
+
+    ' H+ + HHumate- = H2Humate',
+    ' log_k		9',
+
+    ' Ca+2 + Humate-2 = CaHumate',
+    ' log_k		2.9',
+
     ' PHASES',
     ' Hydromagnesite',
     '      Mg5(CO3)4(OH)2:4H2O +6.0000 H+  =  + 4.0000 HCO3- + 5.0000 Mg++ + 6.0000 H2O',
@@ -195,6 +214,7 @@ evapoRate <- function(
     paste('  Cl                ',as.character(Cl_i)),
     paste('  S(6)              ',as.character(SO4_i)),
     paste('  Si                ',as.character(Si_i)),
+    paste('  Humate            ',as.character(HA_i)),
     paste('  water             ',as.character(water_initial_mass)),
 
     'SELECTED_OUTPUT       ',
@@ -387,6 +407,23 @@ evapoRate <- function(
 
     #second PHREEQC calculation to recalculate carbonate speciation incorporating gas exchange and CaCO3 precipitation
     input2 <- c(
+      ' SOLUTION_MASTER_SPECIES',
+      ' Humate   Humate-2	0.1	2000.		2000.',
+
+      ' SOLUTION_SPECIES',
+      ' Humate-2 = Humate-2',
+      ' log_k		0.0',
+      ' delta_h 0 kcal',
+
+      ' H+ + Humate-2 = HHumate-',
+      ' log_k		4.27',
+
+      ' H+ + HHumate- = H2Humate',
+      ' log_k		9',
+
+      ' Ca+2 + Humate-2 = CaHumate',
+      ' log_k		2.9',
+
       ' PHASES',
       ' Hydromagnesite',
       '      Mg5(CO3)4(OH)2:4H2O +6.0000 H+  =  + 4.0000 HCO3- + 5.0000 Mg++ + 6.0000 H2O',
@@ -410,6 +447,7 @@ evapoRate <- function(
       paste('  Cl                ',as.character(Cl_new)),
       paste('  S(6)              ',as.character(SO4_new)),
       paste('  Si                ',as.character(Si_new)),
+      paste('  Humate            ',as.character(HA_i)),
       paste('  water             ',as.character(water_final_mass)),
 
       'SELECTED_OUTPUT       ',
