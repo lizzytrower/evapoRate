@@ -222,7 +222,7 @@ evapoRate <- function(
     '  -pH               TRUE',
     '  -Alkalinity       TRUE',
     '  -molalities       CO2 HCO3- CO3-2 MgHCO3+ MgCO3 NaHCO3 CaCO3 KHCO3 CaHCO3+',
-    '  -totals           C(4) Na Ca Mg K Cl S(6) Si',
+    '  -totals           C(4) Na Ca Mg K Cl S(6) Si Humate',
     '  -si               aragonite calcite dolomite magnesite monohydrocalcite hydromagnesite gypsum sepiolite sylvite hexahydrite epsomite mirabilite CO2(g)',
     '  -activities       H2O',
 
@@ -246,6 +246,7 @@ evapoRate <- function(
   output$Na_mmol_kg <- phreeqc_output1$n1$Na.mol.kgw.[2]*1000
   output$K_mmol_kg <- phreeqc_output1$n1$K.mol.kgw.[2]*1000
   output$Cl_mmol_kg <- phreeqc_output1$n1$Cl.mol.kgw.[2]*1000
+  output$HA_mmol_kg <- phreeqc_output1$n1$Humate.mol.kgw.[2]*1000
   output$salinity <- phreeqc_output1$n1$Na.mol.kgw.[2]*22.989769 + phreeqc_output1$n1$Ca.mol.kgw.[2]*40.078 + phreeqc_output1$n1$Mg.mol.kgw.[2]*24.305 + phreeqc_output1$n1$K.mol.kgw.[2]*39.0983 + phreeqc_output1$n1$Cl.mol.kgw.[2]*35.453 + phreeqc_output1$n1$S.6..mol.kgw.[2]*96.06 + phreeqc_output1$n1$C.4..mol.kgw.[2]*61.0168
   output$H2O_activity <- 10^phreeqc_output1$n1$la_H2O[2]
 
@@ -447,7 +448,7 @@ evapoRate <- function(
       paste('  Cl                ',as.character(Cl_new)),
       paste('  S(6)              ',as.character(SO4_new)),
       paste('  Si                ',as.character(Si_new)),
-      paste('  Humate            ',as.character(HA_i)),
+      paste('  Humate            ',as.character(output$Humate_mmol_kg)),
       paste('  water             ',as.character(water_final_mass)),
 
       'SELECTED_OUTPUT       ',
@@ -456,7 +457,7 @@ evapoRate <- function(
       '  -Alkalinity       TRUE',
       '  -molalities       CO2 HCO3- CO3-2 MgHCO3+ MgCO3 NaHCO3 CaCO3 KHCO3 CaHCO3+',
       '  -activities       H+ Mg+2 H4SiO4 H2O',
-      '  -totals           C(4) Na Ca Mg K Cl S(6) Si',
+      '  -totals           C(4) Na Ca Mg K Cl S(6) Si Humate',
       '  -si               aragonite calcite dolomite magnesite monohydrocalcite hydromagnesite gypsum sepiolite sylvite hexahydrite epsomite mirabilite CO2(g)',
 
       ' REACTION 1',
@@ -473,6 +474,7 @@ evapoRate <- function(
     output$Mg_mmol_kg <- phreeqc_output2$n1$Mg.mol.kgw.[2]*1000
     output$SO4_mmol_kg <- phreeqc_output2$n1$S.6..mol.kgw.[2]*1000
     output$Si_mmol_kg <- phreeqc_output2$n1$Si.mol.kgw.[2]*1000
+    output$HA_mmol_kg <- phreeqc_output2$n1$Humate.mol.kgw.[2]*1000
     output$pH <- phreeqc_output2$n1$pH[2]
     output$DIC_mmol_kg <- phreeqc_output2$n1$C.4..mol.kgw.[2]*1000
     output$Alk_mmol_kg <- phreeqc_output2$n1$Alk.eq.kgw.[2]*1000
