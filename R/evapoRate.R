@@ -175,7 +175,7 @@ evapoRate <- function(
 
   input1 <- c(
     ' SOLUTION_MASTER_SPECIES',
-    ' Humate   Humate-2	0.1	2000.		2000.',
+    ' Humate   Humate-2	1	2000.		2000.',
 
     ' SOLUTION_SPECIES',
     ' Humate-2 = Humate-2',
@@ -183,13 +183,82 @@ evapoRate <- function(
     ' delta_h 0 kcal',
 
     ' H+ + Humate-2 = HHumate-',
-    ' log_k		4.27',
+    ' log_k		9',
 
     ' H+ + HHumate- = H2Humate',
-    ' log_k		9',
+    ' log_k		4.27',
 
     ' Ca+2 + Humate-2 = CaHumate',
     ' log_k		2.9',
+
+    ' Mg+2 + CO3-2 = MgCO3',
+    ' -log_k 2.98',
+    ' -delta_h 2.713 kcal',
+    ' -analytic 0.991 0.00667',
+    ' -Vm -0.5837 -9.2067 9.3687 -2.3984 -.03 # supcrt',
+    ' -dw 4.21e-10',
+
+    ' Mg+2 + H+ + CO3-2 = MgHCO3+',
+    '-log_k 11.399',
+    ' -delta_h -2.771 kcal',
+    ' -analytic 48.6721 0.03252849 -2614.335 -18.00263 563713.9',
+    ' -gamma 4 0',
+    ' -Vm 2.7171 -1.1469 6.2008 -2.7316 .5985 4 # supcrt',
+    ' -dw 4.78e-10',
+
+    ' Na+ + HCO3- = NaHCO3',
+    ' -log_k -0.06; -delta_h 21 kJ',
+    ' -gamma 0 0.2',
+    ' -Vm 7.95 0 0 0 0.609',
+    ' -viscosity -4e-2 -2.717 1.67e-5',
+    ' -dw 6.73e-10',
+
+    ' K+ + HCO3- = KHCO3',
+    ' -log_k -0.35;  -delta_h 12 kJ',
+    ' -gamma 0 9.4e-3',
+    ' -Vm 9.48 0 0 0 -0.542',
+    ' -viscosity 0.7 -1.289 9e-2',
+
+    ' Ca+2 + CO3-2 = CaCO3',
+    ' -log_k 3.224; -delta_h 3.545 kcal',
+    ' -analytic -1228.732 -0.29944 35512.75 485.818',
+    ' -dw 4.46e-10', # complexes: calc'd with the Pikal formula
+    ' -Vm -.243 -8.3748 9.0417 -2.4328 -.03', # supcrt
+
+    ' Ca+2 + CO3-2 + H+ = CaHCO3+',
+    ' -log_k 10.91; -delta_h 4.38 kcal',
+    ' -analytic -6.009 3.377e-2 2044',
+    ' -gamma 6 0',
+    ' -Vm 30.19 .01 5.75 -2.78 .308 5.4',
+    ' -dw 5.06e-10',
+
+    ' Mg+2 + SO4-2 = MgSO4',
+    ' -gamma 0 0.2',
+    ' -log_k 2.42; -delta_h 19 kJ',
+    ' -analytical_expression 0 9.64e-3 -136', # mean salt gamma from Pitzer.dat and epsomite/hexahydrite/kieserite solubilities, 0 - 200 oC
+    ' -Vm 8.65 -10.21 29.58 -18.6 1.061',
+    ' -viscosity 0.318 -5.4e-4 -3.42e-2 0.708 3.7e-3 0.696',
+    ' -dw 4.45e-10',
+
+    ' Mg+2 + Cl- = MgCl+',
+    ' -log_k -0.1349',
+    ' -delta_H -0.58576 kJ/mol', # Calculated enthalpy of reaction MgCl+
+    ' -analytic 4.3363e+1 3.2858e-2 1.1878e+2 -2.1688e+1 1.8403e+0',
+
+    ' SO4-2 + Ca+2 = CaSO4',
+    ' -log_k 2.1111',
+    ' -delta_H 5.4392 kJ/mol', # Calculated enthalpy of reaction CaSO4
+    ' -analytic 2.8618e+2 8.4084e-2 -7.688e+3 -1.1449e+2 -1.2005e+2',
+
+    ' Cl- + Ca+2 = CaCl+',
+    ' -log_k -0.6956',
+    ' -delta_H 2.02087 kJ/mol', # Calculated enthalpy of reaction CaCl+
+    '-analytic 8.1498e+1 3.8387e-2 -1.3763e+3 -3.5968e+1 -2.1501e+1',
+
+    ' 2 Cl- + Ca+2 = CaCl2',
+    ' -log_k -0.6436',
+    ' -delta_H -5.8325 kJ/mol', # Calculated enthalpy of reaction CaCl2
+    ' -analytic 1.8178e+2 7.691e-2 -3.1088e+3 -7.876e+1 -4.8563e+1',
 
     ' PHASES',
     ' Hydromagnesite',
@@ -409,7 +478,7 @@ evapoRate <- function(
     #second PHREEQC calculation to recalculate carbonate speciation incorporating gas exchange and CaCO3 precipitation
     input2 <- c(
       ' SOLUTION_MASTER_SPECIES',
-      ' Humate   Humate-2	0.1	2000.		2000.',
+      ' Humate   Humate-2	1	2000.		2000.',
 
       ' SOLUTION_SPECIES',
       ' Humate-2 = Humate-2',
@@ -417,13 +486,82 @@ evapoRate <- function(
       ' delta_h 0 kcal',
 
       ' H+ + Humate-2 = HHumate-',
-      ' log_k		4.27',
+      ' log_k		9',
 
       ' H+ + HHumate- = H2Humate',
-      ' log_k		9',
+      ' log_k		4.27',
 
       ' Ca+2 + Humate-2 = CaHumate',
       ' log_k		2.9',
+
+      ' Mg+2 + CO3-2 = MgCO3',
+      ' -log_k 2.98',
+      ' -delta_h 2.713 kcal',
+      ' -analytic 0.991 0.00667',
+      ' -Vm -0.5837 -9.2067 9.3687 -2.3984 -.03 # supcrt',
+      ' -dw 4.21e-10',
+
+      ' Mg+2 + H+ + CO3-2 = MgHCO3+',
+      '-log_k 11.399',
+      ' -delta_h -2.771 kcal',
+      ' -analytic 48.6721 0.03252849 -2614.335 -18.00263 563713.9',
+      ' -gamma 4 0',
+      ' -Vm 2.7171 -1.1469 6.2008 -2.7316 .5985 4 # supcrt',
+      ' -dw 4.78e-10',
+
+      ' Na+ + HCO3- = NaHCO3',
+      ' -log_k -0.06; -delta_h 21 kJ',
+      ' -gamma 0 0.2',
+      ' -Vm 7.95 0 0 0 0.609',
+      ' -viscosity -4e-2 -2.717 1.67e-5',
+      ' -dw 6.73e-10',
+
+      ' K+ + HCO3- = KHCO3',
+      ' -log_k -0.35;  -delta_h 12 kJ',
+      ' -gamma 0 9.4e-3',
+      ' -Vm 9.48 0 0 0 -0.542',
+      ' -viscosity 0.7 -1.289 9e-2',
+
+      ' Ca+2 + CO3-2 = CaCO3',
+      ' -log_k 3.224; -delta_h 3.545 kcal',
+      ' -analytic -1228.732 -0.29944 35512.75 485.818',
+      ' -dw 4.46e-10', # complexes: calc'd with the Pikal formula
+      ' -Vm -.243 -8.3748 9.0417 -2.4328 -.03', # supcrt
+
+      ' Ca+2 + CO3-2 + H+ = CaHCO3+',
+      ' -log_k 10.91; -delta_h 4.38 kcal',
+      ' -analytic -6.009 3.377e-2 2044',
+      ' -gamma 6 0',
+      ' -Vm 30.19 .01 5.75 -2.78 .308 5.4',
+      ' -dw 5.06e-10',
+
+      ' Mg+2 + SO4-2 = MgSO4',
+      ' -gamma 0 0.2',
+      ' -log_k 2.42; -delta_h 19 kJ',
+      ' -analytical_expression 0 9.64e-3 -136', # mean salt gamma from Pitzer.dat and epsomite/hexahydrite/kieserite solubilities, 0 - 200 oC
+      ' -Vm 8.65 -10.21 29.58 -18.6 1.061',
+      ' -viscosity 0.318 -5.4e-4 -3.42e-2 0.708 3.7e-3 0.696',
+      ' -dw 4.45e-10',
+
+      ' Mg+2 + Cl- = MgCl+',
+      ' -log_k -0.1349',
+      ' -delta_H -0.58576 kJ/mol', # Calculated enthalpy of reaction MgCl+
+      ' -analytic 4.3363e+1 3.2858e-2 1.1878e+2 -2.1688e+1 1.8403e+0',
+
+      ' SO4-2 + Ca+2 = CaSO4',
+      ' -log_k 2.1111',
+      ' -delta_H 5.4392 kJ/mol', # Calculated enthalpy of reaction CaSO4
+      ' -analytic 2.8618e+2 8.4084e-2 -7.688e+3 -1.1449e+2 -1.2005e+2',
+
+      ' Cl- + Ca+2 = CaCl+',
+      ' -log_k -0.6956',
+      ' -delta_H 2.02087 kJ/mol', # Calculated enthalpy of reaction CaCl+
+      '-analytic 8.1498e+1 3.8387e-2 -1.3763e+3 -3.5968e+1 -2.1501e+1',
+
+      ' 2 Cl- + Ca+2 = CaCl2',
+      ' -log_k -0.6436',
+      ' -delta_H -5.8325 kJ/mol', # Calculated enthalpy of reaction CaCl2
+      ' -analytic 1.8178e+2 7.691e-2 -3.1088e+3 -7.876e+1 -4.8563e+1',
 
       ' PHASES',
       ' Hydromagnesite',
