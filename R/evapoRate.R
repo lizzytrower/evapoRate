@@ -32,8 +32,9 @@
 #' @param SO4_i initial concentration of sulfate (SO4) in mmol/kg, default is 0
 #' @param Si_i initial concentration of dissolved silica (Si) in mmol/kg, default is 0
 #' @param B_i initial concentration of boron (B) in mmol/kg, default is 0
-#' @param Org_c initial concentration of carboxylic sites in DOM in mmol/kg (default is 0)
-#' @param Org_p initial concentration of weak phenolic sites in DOM mmol/kg (default is 0)
+#' @param Org_c_i initial concentration of carboxylic sites in DOM in mmol/kg (default is 0)
+#' @param Org_p_i initial concentration of weak phenolic sites in DOM mmol/kg (default is 0)
+#' @param Amm_i initial concentration of N in NH3 + NH4+ in mmol/kg, default is 0
 #' @param Alk_i initial alkalinity in mmol/kg, default is 0
 #' @param DIC_i initial concentration of dissolved inorganic carbon (DIC) in mmol/kg, default is 0
 #' @param gas_exchange_mode one of 4 possible text strings selecting the option for CO<sub>2</sub> gas exchange mode; the default option is "none" - no CO<sub>2</sub> exchange; the other options are "stagnant_film", "solid_wall", and "wind"
@@ -45,6 +46,9 @@
 #' @param surface_length length of surface over which evaporation is occurring; required for "solid_wall" gas exchange mode but unused for other gas exchange modes
 #' @param alpha_exchange a dimensionless factor describing the enhancement of CO<sub>2</sub> exchange due to CO<sub>2</sub> hydration or dehydration reactions, where a value of 1 means no enhancement
 #' @param u_wind wind velocity in m/s; required for "wind" gas exchange mode bu unused for other gas exchange modes
+#' @param dens solution density in kg/m^3; should be corrected for effects of temperature and salinity
+#' @param mu solution dynamic viscosity in Pa*s; should be corrected for effects of temperature and salinity
+#' @param amm_vol_mode one of two possible strings determining whether to turn on ammonia volatilization; default is "no"; the other option is "yes"
 #' @param d13C_tracking one of two possible strings determining whether to track carbon isotopes; default is "no" (\eqn{\delta}<sup>13</sup>C tracking is off); the other option is "yes" (\eqn{\delta}<sup>13</sup>C tracking is on). \eqn{\delta}<sup>13</sup>C tracking is only available when gas exchange is turned on.
 #' @param d13C_DIC_i initial \eqn{\delta}<sup>13</sup>C<sub>DIC</sub> value (should be set to value from previous timestep)
 #' @param d13C_CO2g \eqn{\delta}<sup>13</sup>C value for atmospheric CO<sub>2</sub>
@@ -97,6 +101,7 @@ evapoRate <- function(
     B_i = 0, #initial [B] (mmol/kg)
     Org_c_i = 0, #initial concentration of carboxylic sites in DOM (mmol/kg)
     Org_p_i = 0, #initial concentration of weak phenolic sites in DOM (mmol/kg)
+    Amm_i = 0, #initial concentration of NH3 + NH4+ (mmol/kg)
     Alk_i = 0, #initial alkalinity (mmol/kg)
     DIC_i = 0, #initial [DIC] (mmol/kg)
     gas_exchange_mode = "none",
@@ -108,33 +113,40 @@ evapoRate <- function(
     surface_length = 0, #length of surface over which evaporation is occurring, if using the "solid_wall" gas exchange mode (m)
     alpha_exchange = 1, #a factor describing the enhancement of CO2 exchange due to CO2 hydration or dehydration reactions, where a value of 1 means no enhancement
     u_wind = 0, #wind speed, if using the "wind" gas exchange mode (m/s)
+    dens = 1000, #density of solution (kg/m^3)
+    mu = 8.9*10^-4, #dynamic viscosity of solution (Pa*s)
+    amm_vol_mode = "no", #test string, either "yes" or "no" that directs whether or not to include NH3 volatilization
+    depth = 1, #depth of solution, required for NH3 volatilization (m)
+    nu_air = 1.55*10^-5, #kinematic viscosity of air (m^2/s)
     d13C_tracking = "no", #text string, either "yes" or "no" that directs whether or not to track d13C_DIC change
     d13C_DIC_i, #initial d13C_DIC value for gas invasion (value from previous timestep)
     d13C_CO2g = -8.5, #d13C value for atmospheric CO2
     alpha_degas = 1.000, #isotopic fractionation between bicarbonate and CO2 associated with CO2 dehydration/dehydroxylation (only used if d13C_mode is set to "kinetic")
     alpha_invasion = 1.000, #isotopic fractionation between CO2 and bicarbonate associated with CO2 hydration/hydroxylation (only used if d13C_mode is set to "kinetic")
     alpha_CaCO3_bicarb = 1.0027, #isotopic fractionation between bicarbonate and CaCO3 mineral (default is the value for aragonite), only used if CaCO3_precip is set to "yes"
-    CaCO3_precip = "no",
+    CaCO3_precip = "no", #text string, either "yes" or "no" that directs whether to turn on CaCO3 precipitation
     Fcarb_mol_kg = 0, #calculated CaCO3 precipitation flux (mol), where Fcarb > 0 corresponds to net precipitation
     Alk_Ca_carb = 2, #ratio of moles of alkalinity consumed to moles of CaCO3 produced
     Mg_Ca_carb = 0, #ratio of moles of Mg consumed to moles of CaCO3 produced (helpful for exploring precipitation of high-Mg calcite or protodolomite)
-    Ca_Ca_carb = 1,
-    MgCO3_precip = "no",
+    Si_Ca_carb = 0, #ratio of moles of Si adsorbed on precipitated CaCO3 to moles of CaCO3 produced
+    Org_Ca_carb = 0, #ratio of moles of DOM that coprecipitates with CaCO3 to moles of CaCO3 produced
+    Ca_Ca_carb = 1, #ratio of moles of Ca consumed to moles of CaCO3 produced, should be decreased proportionally for a mixed Ca/Mg carbonate like high-Mg calcite
+    MgCO3_precip = "no", #text string, either "yes" or "no" that directs whether to turn on MgCO3 precipitation
     FMgcarb_mol_kg = 0, #calculated MgCO3 precipitation flux (mol)
     Alk_Mgcarb = 10, #ratio of moles of alkalinity consumed to moles of MgCO3 produced
     DIC_Mgcarb = 4, #ratio of moles of DIC consumed to moles of MgCO3 produced
     Mg_Mgcarb = 5, #ratio of moles of Mg consumed to moles of MgCO3 produced
-    SO4_precip = "no",
+    SO4_precip = "no", #text string, either "yes" or "no" that directs whether to turn on sulfate evaporite mineral precipitation
     FSO4_mol_kg = 0, #calculated sulfate mineral precipitation flux (mol)
     Ca_SO4 = 1, #ratio of moles of Ca consumed to moles of sulfate mineral produced (can set to zero to simulate sulfate diffusion into sediment or microbial sulfate reduction)
     SO4_SO4 = 1, #ratio of moles of SO4 consumed per moles of sulfate mineral produced
     Mg_SO4 = 0, #ratio of moles of Mg consumed to moles of sulfate mineral produced (can set to zero to simulate sulfate diffusion into sediment or microbial sulfate reduction)
-    MgSi_precip = "no",
+    MgSi_precip = "no", #text string, either "yes" or "no" that directs whether to turn on MgSi mineral precipitation
     FMgSi_mol_kg = 0, #calculated Mg-silicate precipitation flux (mol), where Fcarb > 0 corresponds to net precipitation
     Mg_MgSi = 4, #ratio of moles of Mg consumed to moles of Mg-silicate produced
     Si_MgSi = 6, #ratio of moles of Si consumed to moles of Mg-silicate produced
     Alk_MgSi = 8, #ratio of moles of Alk consumed to moles of Mg-silicate produced
-    Cl_precip = "no",
+    Cl_precip = "no", #text string, either "yes" or "no" that directs whether to turn on chloride evaporite precipitation
     FCl_mol_kg = 0, #calculated chloride mineral precipitation flux (mol)
     K_Cl = 1, #ratio of moles of K consumed to moles of chloride mineral produced
     Cl_Cl = 1 #ratio of moles of Cl consumed to moles of chloride mineral produced
@@ -179,6 +191,7 @@ evapoRate <- function(
     ' SOLUTION_MASTER_SPECIES',
     ' Org_c       Org_c-       0.0     12.011     12.011',
     ' Org_p       Org_p-       0.0     12.011     12.011',
+    ' Amm         AmmH+        0.0     17.031     14.0067',
 
     ' SOLUTION_SPECIES',
     ' Mg+2 + CO3-2 = MgCO3',
@@ -199,19 +212,53 @@ evapoRate <- function(
     ' Org_p- + H+ = HOrg_p',
     '  -log_k  8.5', # Weak phenolic/amine sites
 
+    ' AmmH+ = AmmH+',
+    '  -log_k      0.0',
+    ' AmmH+ = Amm + H+',
+    '  -log_k      -9.244',
+    '  -delta_h    52.22   kJ',
+    '  -analytic   -0.09046  0.0  -2729.92  0.0  0.0',
+
     '  PITZER',
     ' -B0',
-    ' Ca+2      CO3-2    0.0',  # Ensure implicit Ca-CO3 binary interaction is zeroed out
+    ' Ca+2      CO3-2    0.0',
+    ' AmmH+     Cl-      0.0522',
+    ' AmmH+     SO4-2    0.0155',
+    ' AmmH+     HCO3-    -0.0380',
+    ' AmmH+     CO3-2    0.1288',
+
     ' -B1',
     ' Ca+2      CO3-2    0.0',
+    ' AmmH+     Cl-      0.1918',
+    ' AmmH+     SO4-2    0.6590',
+    ' AmmH+     HCO3-    0.0700',
+    ' AmmH+     CO3-2    1.4330',
+
     ' -B2',
     ' Ca+2      CO3-2    0.0',
+
     ' -C0',
     ' Ca+2      CO3-2    0.0',
-    '  -LAMBDA',
+    ' AmmH+     Cl-      -0.0030',
+    ' AmmH+     SO4-2    0.0117',
+    ' AmmH+     CO3-2    0.0005',
+
+    ' -THETA',
+    ' AmmH+     Na+      -0.0140',
+    ' AmmH+     K+       -0.0220',
+    ' AmmH+     Mg+2     0.0300',
+    ' AmmH+     Ca+2     0.0300',
+
+    ' -LAMBDA',
     # Neutral   Ion      A0 (at 25 C)
-    '  MgCO3       Na+      0.0745',
-    '  CaCO3       Na+      0.0745',
+    ' MgCO3       Na+      0.0745',
+    ' CaCO3       Na+      0.0745',
+    ' Amm         Na+      0.0145',
+    ' Amm         K+       0.0102',
+    ' Amm         Mg+2     0.0000',
+    ' Amm         Ca+2     0.0000',
+    ' Amm         Cl-      0.0068',
+    ' Amm         SO4-2    0.0750',
 
     ' PHASES',
     ' Hydromagnesite',
@@ -239,14 +286,16 @@ evapoRate <- function(
     paste('  B                 ',as.character(B_i)),
     paste('  Org_c             ',as.character(Org_c_i)),
     paste('  Org_p             ',as.character(Org_p_i)),
+    paste('  Amm               ',as.character(Amm_i)),
     paste('  water             ',as.character(water_initial_mass)),
 
     'SELECTED_OUTPUT       ',
     '  -high precision   TRUE',
     '  -pH               TRUE',
     '  -Alkalinity       TRUE',
-    '  -molalities       CO2 HCO3- CO3-2 MgCO3 CaCO3',
-    '  -totals           C(4) Na Ca Mg K Cl S(6) Si B Org_c Org_p',
+    '  -activities       Amm',
+    '  -molalities       CO2 HCO3- CO3-2 MgCO3 CaCO3 Amm H3SiO4-',
+    '  -totals           C(4) Na Ca Mg K Cl S(6) Si B Org_c Org_p Amm Si',
     '  -si               aragonite calcite dolomite magnesite monohydrocalcite hydromagnesite gypsum sepiolite sylvite hexahydrite epsomite mirabilite CO2(g)',
     '  -activities       H2O',
 
@@ -271,8 +320,6 @@ evapoRate <- function(
   output$K_mmol_kg <- phreeqc_output1$n1$K.mol.kgw.[2]*1000
   output$Cl_mmol_kg <- phreeqc_output1$n1$Cl.mol.kgw.[2]*1000
   output$B_mmol_kg <- phreeqc_output1$n1$B.mol.kgw.[2]*1000
-  output$Org_c_mmol_kg <- phreeqc_output1$n1$Org_c.mol.kgw[2]*1000
-  output$Org_p_mmol_kg <- phreeqc_output1$n1$Org_p.mol.kgw[2]*1000
   output$salinity <- phreeqc_output1$n1$Na.mol.kgw.[2]*22.989769 + phreeqc_output1$n1$Ca.mol.kgw.[2]*40.078 + phreeqc_output1$n1$Mg.mol.kgw.[2]*24.305 + phreeqc_output1$n1$K.mol.kgw.[2]*39.0983 + phreeqc_output1$n1$Cl.mol.kgw.[2]*35.453 + phreeqc_output1$n1$S.6..mol.kgw.[2]*96.06 + phreeqc_output1$n1$C.4..mol.kgw.[2]*61.0168
   output$H2O_activity <- 10^phreeqc_output1$n1$la_H2O[2]
 
@@ -287,6 +334,7 @@ evapoRate <- function(
     output$Ca_mmol_kg <- phreeqc_output1$n1$Ca.mol.kgw.[2]*1000
     output$Mg_mmol_kg <- phreeqc_output1$n1$Mg.mol.kgw.[2]*1000
     output$Si_mmol_kg <- phreeqc_output1$n1$Si.mol.kgw.[2]*1000
+    output$Amm_mmol_kg <- phreeqc_output1$n1$Amm.mol.kgw.[2]*1000
     output$Omega_ar <- 10^phreeqc_output1$n1$si_aragonite[2]
     output$Omega_cc <- 10^phreeqc_output1$n1$si_calcite[2]
     output$Omega_dol <- 10^phreeqc_output1$n1$si_dolomite[2]
@@ -304,7 +352,6 @@ evapoRate <- function(
   } else {
     if (gas_exchange_mode == "stagnant_film") {
 
-      mu <- seawaterdynamicviscosity(tempC,output$salinity) #{kg/m*s}
       kB <- 1.380649*10^-23 #{kg*m^2/K*s^2}
       nSE <- 4 #Stokes-Einstein number {dimensionless}
       a298 <- 168*10^-12 #{m}
@@ -317,7 +364,6 @@ evapoRate <- function(
 
     } else if (gas_exchange_mode == "solid_wall") {
 
-      mu <- seawaterdynamicviscosity(tempC,output$salinity) #{kg/m*s}
       kB <- 1.380649*10^-23 #{kg*m^2/K*s^2}
       nSE <- 4 #Stokes-Einstein number {dimensionless}
       a298 <- 168*10^-12 #{m}
@@ -327,7 +373,6 @@ evapoRate <- function(
       D_CO2 <- kB*tempK/(nSE*pi*mu*a) #{m^2/s}
       D_CO2 <- D_CO2*3600 #{m^2/hr}
 
-      dens <- fluiddensity_TS(tempC,output$salinity)
       R_l <- u_air*surface_length/(mu/dens)
       u_star <- 0.477*(log10(R_l))^(-1.29)*u_air
       Sc <- (mu/dens)/(D_CO2/3600) #Schmidt number {dimensionless}
@@ -336,7 +381,6 @@ evapoRate <- function(
 
     } else if (gas_exchange_mode == "wind") {
 
-      mu <- seawaterdynamicviscosity(tempC,output$salinity) #{kg/m*s}
       kB <- 1.380649*10^-23 #{kg*m^2/K*s^2}
       nSE <- 4 #Stokes-Einstein number {dimensionless}
       a298 <- 168*10^-12 #{m}
@@ -346,7 +390,6 @@ evapoRate <- function(
       D_CO2 <- kB*tempK/(nSE*pi*mu*a) #{m^2/s}
       D_CO2 <- D_CO2*3600 #{m^2/hr}
 
-      dens <- fluiddensity_TS(tempC,output$salinity)
       Sc <- (mu/dens)/(D_CO2/3600) #Schmidt number {dimensionless}
       k_CO2 <- 0.251*u_wind^2*(Sc/600)^0.5 #{cm/hr}
       k_CO2 <- k_CO2/100 #{m/hr}
@@ -354,8 +397,6 @@ evapoRate <- function(
     }
 
     #gas flux calculations
-    dens <- fluiddensity_TS(tempC,output$salinity)
-    #KH_kg <- phreeqc_output1$n1$m_CO2.mol.kgw.[3]/(pCO2_obs*10^-6)
     KH_kg <- phreeqc_output1$n1$m_CO2.mol.kgw.[2]/10^phreeqc_output1$n1$si_CO2.g.[2] #{mol/kg/atm}
     KH_m3 <- KH_kg*dens #{mol/m^3/atm}
     delta_pCO2 <- 10^phreeqc_output1$n1$si_CO2.g.[2]*10^6 - pCO2_obs #{uatm}
@@ -366,23 +407,29 @@ evapoRate <- function(
     water_final_mass <- water_initial_mass - water_removed_mass
 
     #CaCO3 precipitation calculations (Si and SO4 are in here as part of the framing for future expansion to include precipitation of additional minerals)
-    if (Fcarb_mol_kg <= 0 || CaCO3_precip == "no") {
+    if (CaCO3_precip == "no" || Fcarb_mol_kg <= 0) {
       Alk_new <- phreeqc_output1$n1$Alk.eq.kgw.[2]*1000
       DIC_new <- phreeqc_output1$n1$C.4..mol.kgw.[2]*1000
       Ca_new <- phreeqc_output1$n1$Ca.mol.kgw.[2]*1000
       Mg_new <- phreeqc_output1$n1$Mg.mol.kgw.[2]*1000
       SO4_new <- phreeqc_output1$n1$S.6..mol.kgw.[2]*1000
       Si_new <- phreeqc_output1$n1$Si.mol.kgw.[2]*1000
+      Org_c_new <- phreeqc_output1$n1$Org_c.mol.kgw.[2]*1000
+      Org_p_new <- phreeqc_output1$n1$Org_p.mol.kgw.[2]*1000
+      Amm_new <- phreeqc_output1$n1$Amm.mol.kgw.[2]*1000
       Cl_new <- phreeqc_output1$n1$Cl.mol.kgw.[2]*1000
       K_new <- phreeqc_output1$n1$K.mol.kgw.[2]*1000
-    } else if (CaCO3_precip == "yes") {
+    } else if (Fcarb_mol_kg > 0 && CaCO3_precip == "yes") {
       Fcarb_mmol_kg <- Fcarb_mol_kg*10^3
-      Alk_new <- phreeqc_output1$n1$Alk.eq.kgw.[2]*1000 - Alk_Ca_carb*Fcarb_mmol_kg
+      Alk_new <- phreeqc_output1$n1$Alk.eq.kgw.[2]*1000 - Alk_Ca_carb*Fcarb_mmol_kg - Si_Ca_carb*Fcarb_mmol_kg*phreeqc_output1$n1$m_H3SiO4..mol.kgw.[2]/phreeqc_output1$n1$Si.mol.kgw.[2] - Org_Ca_carb*Fcarb_mmol_kg*0.75
       DIC_new <- phreeqc_output1$n1$C.4..mol.kgw.[2]*1000 - Fcarb_mmol_kg
       Ca_new <- phreeqc_output1$n1$Ca.mol.kgw.[2]*1000 - Ca_Ca_carb*Fcarb_mmol_kg
       Mg_new <- phreeqc_output1$n1$Mg.mol.kgw.[2]*1000 - Mg_Ca_carb*Fcarb_mmol_kg
       SO4_new <- phreeqc_output1$n1$S.6..mol.kgw.[2]*1000
-      Si_new <- phreeqc_output1$n1$Si.mol.kgw.[2]*1000
+      Si_new <- phreeqc_output1$n1$Si.mol.kgw.[2]*1000 - Si_Ca_carb*Fcarb_mmol_kg
+      Org_c_new <- phreeqc_output1$n1$Org_c.mol.kgw.[2]*1000 - Org_Ca_carb*Fcarb_mmol_kg
+      Org_p_new <- phreeqc_output1$n1$Org_p.mol.kgw.[2]*1000 - Org_Ca_carb*Fcarb_mmol_kg
+      Amm_new <- phreeqc_output1$n1$Amm.mol.kgw.[2]*1000
       Cl_new <- phreeqc_output1$n1$Cl.mol.kgw.[2]*1000
       K_new <- phreeqc_output1$n1$K.mol.kgw.[2]*1000
     }
@@ -392,7 +439,7 @@ evapoRate <- function(
       Alk_new <- Alk_new
       DIC_new <- DIC_new
       Mg_new <- Mg_new
-    } else {
+    } else if (FMgcarb_mol_kg > 0 && MgCO3_precip == "yes") {
       FMgcarb_mmol_kg <- FMgcarb_mol_kg*10^3
       Alk_new <- Alk_new - Alk_Mgcarb*FMgcarb_mmol_kg
       DIC_new <- DIC_new - DIC_Mgcarb*FMgcarb_mmol_kg
@@ -404,7 +451,7 @@ evapoRate <- function(
       Mg_new <- Mg_new
       SO4_new <- SO4_new
       Ca_new <- Ca_new
-    } else {
+    } else if (FSO4_mol_kg > 0 && SO4_precip == "yes") {
       FSO4_mmol_kg <- FSO4_mol_kg*10^3
       Mg_new <- Mg_new - Mg_SO4*FSO4_mmol_kg
       Ca_new <- Ca_new - Ca_SO4*FSO4_mmol_kg
@@ -416,7 +463,7 @@ evapoRate <- function(
       Mg_new <- Mg_new
       Alk_new <- Alk_new
       Si_new <- Si_new
-    } else {
+    } else if (FMgSi_mol_kg > 0 && MgSi_precip == "yes") {
       FMgSi_mmol_kg <- FMgSi_mol_kg*10^3
       Mg_new <- Mg_new - Mg_MgSi*FMgSi_mmol_kg
       Alk_new <- Alk_new - Alk_MgSi*FMgSi_mmol_kg
@@ -427,10 +474,43 @@ evapoRate <- function(
     if (FCl_mol_kg <= 0 || Cl_precip == "no") {
       K_new <- K_new
       Cl_new <- Cl_new
-    } else {
+    } else if (FCl_mol_kg > 0 && Cl_precip == "yes") {
       FCl_mmol_kg <- FCl_mol_kg*10^3
       K_new <- K_new - K_Cl*FCl_mmol_kg
       Cl_new <- Cl_new - Cl_Cl*FCl_mmol_kg
+    }
+
+    #NH3 volatilization
+    if (amm_vol_mode == "no") {
+      Amm_new <- Amm_new
+      Alk_new <- Alk_new
+    } else if (amm_vol_mode == "yes" && Amm_i <= 0) {
+      Amm_new <- Amm_new
+      Alk_new <- Alk_new
+    } else if (amm_vol_mode == "yes" && Amm_i > 0) {
+      Dg_NH3 <- 2.28*10^-5*((tempC + 273)/298.15)^1.75*(1/P_atm) #{m^2/s}
+      Scg_NH3 <- nu_air/Dg_NH3 #{dimensionless}
+      kg <- 0.0048*u_air^0.78*surface_length^-0.11*Scg_NH3^(-2/3) #{m/s}
+      kg <- kg*3600 #{m/hr}
+
+      kH_NH3 <- 59*exp(4100*(1/(tempC + 273) - 1/298.15))
+      gamma_Amm <- 10^phreeqc_output1$n1$la_Amm[2]/phreeqc_output1$n1$m_Amm.mol.kgw.[2]
+      Hcc <- gamma_Amm/(kH_NH3*dens/1000*0.083145*(tempC + 273))
+
+      nu_water <- mu/dens #{m^2/s}
+      Dl_NH3_0 <- 1.64*10^-9 #{m^2/s}
+      Dl_NH3 <- Dl_NH3_0*((tempC + 273)/298.15)*(8.9*10^-4/mu) #{m^2/s}
+      Scl_NH3 <- nu_water/Dl_NH3 #{dimensionless}
+      k600_NH3 <- 0.17*u_air #{cm/hr}
+      k600_NH3 <- k600_NH3/100 #{m/hr}
+      kl_NH3 <- k600_NH3*(Scl_NH3/600)^(-2/3) #{m/hr}
+
+      invKL <- 1/kl_NH3 + 1/(Hcc*kg) #{hr/m}
+      KL <- 1/invKL #{m/hr}
+
+      kvol <- KL/depth*timestep #{dimensionless}
+      Amm_new <- Amm_new - kvol*phreeqc_output1$n1$m_Amm.mol.kgw.[2]*1000
+      Alk_new <- Alk_new - kvol*phreeqc_output1$n1$m_Amm.mol.kgw.[2]*1000
     }
 
     #second PHREEQC calculation to recalculate carbonate speciation incorporating gas exchange and CaCO3 precipitation
@@ -438,6 +518,7 @@ evapoRate <- function(
       ' SOLUTION_MASTER_SPECIES',
       ' Org_c       Org_c-       0.0     12.011     12.011',
       ' Org_p       Org_p-       0.0     12.011     12.011',
+      ' Amm         AmmH+        0.0     17.031     14.0067',
 
       ' SOLUTION_SPECIES',
       ' Mg+2 + CO3-2 = MgCO3',
@@ -455,22 +536,56 @@ evapoRate <- function(
 
       ' Org_p- = Org_p-',
       '  -log_k  0.0',
-      'Org_p- + H+ = HOrg_p',
+      ' Org_p- + H+ = HOrg_p',
       '  -log_k  8.5', # Weak phenolic/amine sites
+
+      ' AmmH+ = AmmH+',
+      '  -log_k      0.0',
+      ' AmmH+ = Amm + H+',
+      '  -log_k      -9.244',
+      '  -delta_h    52.22   kJ',
+      '  -analytic   -0.09046  0.0  -2729.92  0.0  0.0',
 
       '  PITZER',
       ' -B0',
-      ' Ca+2      CO3-2    0.0',  # Ensure implicit Ca-CO3 binary interaction is zeroed out
+      ' Ca+2      CO3-2    0.0',
+      ' AmmH+     Cl-      0.0522',
+      ' AmmH+     SO4-2    0.0155',
+      ' AmmH+     HCO3-    -0.0380',
+      ' AmmH+     CO3-2    0.1288',
+
       ' -B1',
       ' Ca+2      CO3-2    0.0',
+      ' AmmH+     Cl-      0.1918',
+      ' AmmH+     SO4-2    0.6590',
+      ' AmmH+     HCO3-    0.0700',
+      ' AmmH+     CO3-2    1.4330',
+
       ' -B2',
       ' Ca+2      CO3-2    0.0',
+
       ' -C0',
       ' Ca+2      CO3-2    0.0',
-      '  -LAMBDA',
+      ' AmmH+     Cl-      -0.0030',
+      ' AmmH+     SO4-2    0.0117',
+      ' AmmH+     CO3-2    0.0005',
+
+      ' -THETA',
+      ' AmmH+     Na+      -0.0140',
+      ' AmmH+     K+       -0.0220',
+      ' AmmH+     Mg+2     0.0300',
+      ' AmmH+     Ca+2     0.0300',
+
+      ' -LAMBDA',
       # Neutral   Ion      A0 (at 25 C)
-      '  MgCO3       Na+      0.0745',
-      '  CaCO3       Na+      0.0745',
+      ' MgCO3       Na+      0.0745',
+      ' CaCO3       Na+      0.0745',
+      ' Amm         Na+      0.0145',
+      ' Amm         K+       0.0102',
+      ' Amm         Mg+2     0.0000',
+      ' Amm         Ca+2     0.0000',
+      ' Amm         Cl-      0.0068',
+      ' Amm         SO4-2    0.0750',
 
       ' PHASES',
       ' Hydromagnesite',
@@ -496,8 +611,9 @@ evapoRate <- function(
       paste('  S(6)              ',as.character(SO4_new)),
       paste('  Si                ',as.character(Si_new)),
       paste('  B                 ',as.character(output$B_mmol_kg)),
-      paste('  Org_c             ',as.character(output$Org_c_mmol_kg)),
-      paste('  Org_p             ',as.character(output$Org_p_mmol_kg)),
+      paste('  Org_c             ',as.character(Org_c_new)),
+      paste('  Org_p             ',as.character(Org_p_new)),
+      paste('  Amm               ',as.character(Amm_new)),
       paste('  water             ',as.character(water_final_mass)),
 
       'SELECTED_OUTPUT       ',
@@ -506,7 +622,7 @@ evapoRate <- function(
       '  -Alkalinity       TRUE',
       '  -molalities       CO2 HCO3- CO3-2 MgCO3 CaCO3',
       '  -activities       H+ Mg+2 H4SiO4 H2O',
-      '  -totals           C(4) Na Ca Mg K Cl S(6) Si B',
+      '  -totals           C(4) Na Ca Mg K Cl S(6) Si B Org_c Org_p Amm',
       '  -si               aragonite calcite dolomite magnesite monohydrocalcite hydromagnesite gypsum sepiolite sylvite hexahydrite epsomite mirabilite CO2(g)',
 
       ' REACTION 1',
@@ -523,6 +639,9 @@ evapoRate <- function(
     output$Mg_mmol_kg <- phreeqc_output2$n1$Mg.mol.kgw.[2]*1000
     output$SO4_mmol_kg <- phreeqc_output2$n1$S.6..mol.kgw.[2]*1000
     output$Si_mmol_kg <- phreeqc_output2$n1$Si.mol.kgw.[2]*1000
+    output$Org_c_mmol_kg <- phreeqc_output2$n1$Org_c.mol.kgw.[2]*1000
+    output$Org_p_mmol_kg <- phreeqc_output2$n1$Org_p.mol.kgw.[2]*1000
+    output$Amm_mmol_kg <- phreeqc_output2$n1$Amm.mol.kgw.[2]*1000
     output$pH <- phreeqc_output2$n1$pH[2]
     output$DIC_mmol_kg <- phreeqc_output2$n1$C.4..mol.kgw.[2]*1000
     output$Alk_mmol_kg <- phreeqc_output2$n1$Alk.eq.kgw.[2]*1000
